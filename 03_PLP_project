@@ -1,0 +1,311 @@
+import os
+import sys
+
+def safe_file_operations():
+    """
+    Main function that handles file operations with comprehensive error handling
+    """
+    print("📁 File Read & Write Challenge with Error Handling")
+    print("=" * 50)
+    
+    while True:
+        try:
+            # Get filename from user
+            filename = input("\nEnter the filename to read (or 'quit' to exit): ").strip()
+            
+            if filename.lower() == 'quit':
+                print("👋 Thank you for using the file processor!")
+                break
+            
+            if not filename:
+                print("❌ Error: Please enter a valid filename.")
+                continue
+            
+            # Read and process the file
+            process_file(filename)
+            
+        except KeyboardInterrupt:
+            print("\n\n⚠️  Operation cancelled by user.")
+            break
+        except Exception as e:
+            print(f"❌ Unexpected error: {e}")
+
+def process_file(filename):
+    """
+    Process a single file: read, modify, and write to new file
+    """
+    try:
+        # Check if file exists
+        if not os.path.exists(filename):
+            raise FileNotFoundError(f"File '{filename}' does not exist.")
+        
+        # Check file permissions
+        if not os.access(filename, os.R_OK):
+            raise PermissionError(f"No read permission for file '{filename}'.")
+        
+        # Check if it's a directory
+        if os.path.isdir(filename):
+            raise IsADirectoryError(f"'{filename}' is a directory, not a file.")
+        
+        # Check file size to avoid reading huge files
+        file_size = os.path.getsize(filename)
+        if file_size > 10 * 1024 * 1024:  # 10MB limit
+            raise MemoryError(f"File too large ({file_size/1024/1024:.1f}MB). Maximum allowed: 10MB.")
+        
+        print(f"✅ File '{filename}' found. Size: {file_size} bytes")
+        
+        # Read the file content
+        content = read_file_content(filename)
+        
+        if content is not None:
+            # Modify the content
+            modified_content = modify_content(content, filename)
+            
+            # Write to new file
+            write_modified_file(modified_content, filename)
+            
+    except FileNotFoundError as e:
+        print(f"❌ File Error: {e}")
+        suggest_similar_files(filename)
+    except PermissionError as e:
+        print(f"❌ Permission Error: {e}")
+        print("💡 Try running the program with appropriate permissions.")
+    except IsADirectoryError as e:
+        print(f"❌ Directory Error: {e}")
+    except MemoryError as e:
+        print(f"❌ Memory Error: {e}")
+    except UnicodeDecodeError:
+        print(f"❌ Encoding Error: Cannot read '{filename}' as text file.")
+        print("💡 This might be a binary file (like an image or executable).")
+    except Exception as e:
+        print(f"❌ Error processing file: {e}")
+
+def read_file_content(filename):
+    """
+    Read file content with encoding detection and error handling
+    """
+    encodings = ['utf-8', 'latin-1', 'cp1252', 'iso-8859-1']
+    
+    for encoding in encodings:
+        try:
+            with open(filename, 'r', encoding=encoding) as file:
+                content = file.read()
+                print(f"✅ Successfully read file with {encoding} encoding")
+                return content
+        except UnicodeDecodeError:
+            continue
+        except Exception as e:
+            print(f"❌ Error reading file with {encoding}: {e}")
+            return None
+    
+    print("❌ Could not determine file encoding. Trying with error handling...")
+    try:
+        with open(filename, 'r', encoding='utf-8', errors='ignore') as file:
+            content = file.read()
+            print("⚠️  File read with some encoding errors (non-UTF-8 characters ignored)")
+            return content
+    except Exception as e:
+        print(f"❌ Final attempt failed: {e}")
+        return None
+
+def modify_content(content, original_filename):
+    """
+    Apply various modifications to the file content
+    """
+    print("\n🛠️  Choose modification type:")
+    print("1. Convert to UPPERCASE")
+    print("2. Convert to lowercase")
+    print("3. Capitalize Each Word")
+    print("4. Add line numbers")
+    print("5. Remove empty lines")
+    print("6. Reverse lines order")
+    print("7. Custom modification")
+    
+    while True:
+        try:
+            choice = input("Enter your choice (1-7): ").strip()
+            
+            if choice == '1':
+                return content.upper()
+            elif choice == '2':
+                return content.lower()
+            elif choice == '3':
+                return content.title()
+            elif choice == '4':
+                return add_line_numbers(content)
+            elif choice == '5':
+                return remove_empty_lines(content)
+            elif choice == '6':
+                return reverse_lines(content)
+            elif choice == '7':
+                return custom_modification(content)
+            else:
+                print("❌ Invalid choice. Please enter a number between 1-7.")
+        except ValueError:
+            print("❌ Please enter a valid number.")
+
+def add_line_numbers(content):
+    """Add line numbers to each line"""
+    lines = content.split('\n')
+    numbered_lines = [f"{i+1:4d}: {line}" for i, line in enumerate(lines)]
+    return '\n'.join(numbered_lines)
+
+def remove_empty_lines(content):
+    """Remove all empty lines"""
+    lines = content.split('\n')
+    non_empty_lines = [line for line in lines if line.strip()]
+    return '\n'.join(non_empty_lines)
+
+def reverse_lines(content):
+    """Reverse the order of lines"""
+    lines = content.split('\n')
+    reversed_lines = lines[::-1]
+    return '\n'.join(reversed_lines)
+
+def custom_modification(content):
+    """Allow user to specify custom modification"""
+    print("\n💡 Enter your custom modification:")
+    print("Available variables: 'line' for each line, 'content' for full text")
+    print("Example: return line.upper() if 'important' in line else line")
+    
+    try:
+        # This is a simplified version - in production you'd want more security
+        modification_code = input("Enter Python expression: ").strip()
+        
+        if 'content' in modification_code:
+            # Apply to entire content
+            lines = content.split('\n')
+            modified_lines = []
+            for line in lines:
+                # Safe evaluation - in real application, use ast.literal_eval or other safe methods
+                try:
+                    modified_line = eval(modification_code)
+                    modified_lines.append(modified_line)
+                except:
+                    modified_lines.append(line)
+            return '\n'.join(modified_lines)
+        else:
+            return content  # Fallback to original
+        
+    except Exception as e:
+        print(f"❌ Custom modification failed: {e}")
+        return content
+
+def write_modified_file(content, original_filename):
+    """
+    Write modified content to a new file with error handling
+    """
+    try:
+        # Generate new filename
+        name, ext = os.path.splitext(original_filename)
+        new_filename = f"{name}_modified{ext}"
+        
+        # Handle filename conflicts
+        counter = 1
+        while os.path.exists(new_filename):
+            new_filename = f"{name}_modified_{counter}{ext}"
+            counter += 1
+        
+        # Write to file
+        with open(new_filename, 'w', encoding='utf-8') as file:
+            file.write(content)
+        
+        # Verify the write was successful
+        if os.path.exists(new_filename) and os.path.getsize(new_filename) > 0:
+            print(f"✅ Successfully created modified file: '{new_filename}'")
+            print(f"📊 Original size: {len(content)} characters")
+            
+            # Offer to show preview
+            show_preview = input("\nShow preview of modified file? (y/n): ").lower()
+            if show_preview.startswith('y'):
+                show_file_preview(content)
+        else:
+            raise IOError("Failed to verify file creation")
+            
+    except PermissionError:
+        print(f"❌ Permission denied: Cannot write to '{new_filename}'")
+    except IOError as e:
+        print(f"❌ Error writing file: {e}")
+    except Exception as e:
+        print(f"❌ Unexpected error during file write: {e}")
+
+def show_file_preview(content):
+    """Show a preview of the file content"""
+    print("\n" + "="*50)
+    print("FILE PREVIEW (first 20 lines):")
+    print("="*50)
+    
+    lines = content.split('\n')
+    for i, line in enumerate(lines[:20]):
+        print(f"{i+1:3d}: {line[:100]}{'...' if len(line) > 100 else ''}")
+    
+    if len(lines) > 20:
+        print(f"... and {len(lines) - 20} more lines")
+    print("="*50)
+
+def suggest_similar_files(missing_filename):
+    """
+    Suggest files with similar names in current directory
+    """
+    current_dir = os.getcwd()
+    all_files = [f for f in os.listdir(current_dir) if os.path.isfile(f)]
+    
+    # Find similar filenames
+    similar_files = []
+    for file in all_files:
+        if missing_filename.lower() in file.lower():
+            similar_files.append(file)
+    
+    if similar_files:
+        print("\n💡 Did you mean one of these files?")
+        for file in similar_files[:5]:  # Show max 5 suggestions
+            print(f"  - {file}")
+
+def batch_file_processing():
+    """
+    Bonus: Process multiple files at once
+    """
+    print("\n🔄 Bonus: Batch File Processing")
+    print("Enter multiple filenames separated by commas")
+    
+    try:
+        files_input = input("Filenames: ").strip()
+        filenames = [f.strip() for f in files_input.split(',') if f.strip()]
+        
+        successful = 0
+        for filename in filenames:
+            try:
+                print(f"\n📄 Processing: {filename}")
+                process_file(filename)
+                successful += 1
+            except Exception as e:
+                print(f"❌ Failed to process {filename}: {e}")
+                continue
+        
+        print(f"\n🎉 Batch processing complete: {successful}/{len(filenames)} files processed successfully")
+        
+    except Exception as e:
+        print(f"❌ Batch processing error: {e}")
+
+# Main execution
+if __name__ == "__main__":
+    print("🚀 File Processing System")
+    print("=" * 50)
+    
+    while True:
+        print("\nChoose an option:")
+        print("1. Process single file")
+        print("2. Batch process multiple files")
+        print("3. Exit")
+        
+        choice = input("Enter your choice (1-3): ").strip()
+        
+        if choice == '1':
+            safe_file_operations()
+        elif choice == '2':
+            batch_file_processing()
+        elif choice == '3':
+            print("👋 Thank you for using the File Processing System!")
+            break
+        else:
+            print("❌ Invalid choice. Please enter 1, 2, or 3.")
